@@ -25,8 +25,9 @@ jobs:
       - run: conan profile detect
       - run: conan export core
       - run: conan install . --output-folder=build --build=missing -s build_type=Release -s compiler.cppstd=20 -s compiler.runtime=static -c tools.cmake.cmaketoolchain:generator=Ninja
-      - run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake"
-      - run: cmake --build build
+      - run: cmake --preset conan-release
+        # -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake"
+      - run: cmake --build --preset conan-release
 
       # - run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       # - run: cmake --build build --config Release
