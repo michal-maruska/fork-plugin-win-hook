@@ -45,13 +45,23 @@ public:
     void output(const WindowsEvent& ev, fork_reason_t reason, Keycode code) const {
         INPUT input{};
         input.type = INPUT_KEYBOARD;
-        input.ki.wVk = static_cast<WORD>(ev.raw.vkCode);
-        input.ki.wScan = static_cast<WORD>(ev.raw.scanCode);
+
+        if (reason  != fork_reason_t::reason_none) {
+          input.ki.wVk = static_cast<WORD>(code);
+
+          DWORD new_scan_code = static_cast<DWORD>(MapVirtualKey(code, MAPVK_VK_TO_VSC));
+          input.ki.wScan = static_cast<WORD>(new_scan_code);
+        } else {
+            input.ki.wVk = static_cast<WORD>(ev.raw.vkCode);
+            input.ki.wScan = static_cast<WORD>(ev.raw.scanCode);
+        }
+
         input.ki.dwFlags = ev.key_down ? 0 : KEYEVENTF_KEYUP;
         if (ev.raw.flags & LLKHF_EXTENDED) {
             input.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
         }
-        log("O-> %u %u", input.ki.wVk, input.ki.wScan);
+        log("output: %u / %u", input.ki.wVk, input.ki.wScan);
+
         input.ki.dwExtraInfo = INJECTED_MARKER;
         SendInput(1, &input, sizeof(INPUT));
     }
