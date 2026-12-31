@@ -28,8 +28,7 @@ Then again "Reload config".
 ## Debugging
 
 download DebugView https://learn.microsoft.com/en-us/sysinternals/downloads/debugview
-invoke ...
-
+invoke ... dbgview64 from the zip (Agree to license)
 
 Start DebugView, make sure Capture → Capture Win32 is checked, then run the hook. A Visual Studio or WinDbg
 session attached to the process shows the same output.
@@ -37,7 +36,4 @@ session attached to the process shows the same output.
 Event Viewer is still useful if the program crashes: look under Windows Logs → Application for an "Application
 Error" entry naming fork-windows-hook.exe.
 
-
 Since this log includes key codes, don't type passwords while capturing, and check a capture before sharing it.
-
-
