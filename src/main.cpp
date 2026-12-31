@@ -1,9 +1,9 @@
 #include <windows.h>
-#include "machine.h"
-#include "fork_base.h"
-#include "userspace.h"
+#include "forking_machine/machine.h"
+#include "forking_machine/fork_base.h"
+#include "forking_machine/userspace.h"
 #include "windows_environment.h"
-#include "circular_archive.h"
+#include "forking_machine/circular_archive.h"
 
 #include <fstream>
 #include <sstream>   // for std::wistringstream, used right below in the same function

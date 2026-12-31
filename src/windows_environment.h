@@ -1,9 +1,9 @@
 #pragma once
 #include <windows.h>
 
-#include "platform.h" // wherever your core template lives
+#include "forking_machine/platform.h" // wherever your core template lives
 #define HAS_STD_LIBRARY 1
-#include "circular.h"
+#include "forking_machine/circular.h"
 #include <cstdarg>
 #include <cstdio>
 

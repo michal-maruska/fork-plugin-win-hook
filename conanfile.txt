@@ -1,0 +1,6 @@
+[requires]
+forking_machine/0.7
+
+[generators]
+CMakeDeps
+CMakeToolchain

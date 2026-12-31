@@ -1,14 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(fork_windows_hook)
 
-include(FetchContent)
-FetchContent_Declare(
-    forking_machine
-    GIT_REPOSITORY https://github.com/michal-maruska/fork-plugin-core/
-    GIT_TAG        main
-    # 0.4
-)
-FetchContent_MakeAvailable(forking_machine)
+
+find_package(forking_machine CONFIG REQUIRED)
 
 add_executable(fork-windows-hook WIN32 src/main.cpp)
 target_link_libraries(fork-windows-hook PRIVATE forking_machine::forking_machine)
