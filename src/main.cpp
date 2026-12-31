@@ -76,14 +76,21 @@ void schedule_deadline(Env::Time deadline) {
     }
     // Env::Time is in kb->time units (ms since boot); SetTimer wants a relative ms delay
     DWORD now = GetTickCount();
+    // so we cancel the timer when in the past?
     DWORD delay_ms = (deadline > now) ? (deadline - now) : 0; // unsigned subtraction, wraparound-safe
-    g_timer_id = SetTimer(g_msg_window, TIMER_ID, delay_ms, nullptr);
+    if (delay_ms == 0) {
+      g_env.log("no timer needed\n");
+    } else {
+      g_timer_id = SetTimer(g_msg_window, TIMER_ID, delay_ms, nullptr);
+    }
 }
 
 LRESULT CALLBACK LowLevelMouseProc(int nCode, WPARAM wParam, LPARAM lParam) {
     if (nCode == HC_ACTION) {
         g_processor.accept_confirmation();
-        if (g_timer_id) { KillTimer(g_msg_window, g_timer_id); g_timer_id = 0; }
+        if (g_timer_id) {
+          KillTimer(g_msg_window, g_timer_id); g_timer_id = 0;
+        }
     }
     return CallNextHookEx(nullptr, nCode, wParam, lParam);
 }
