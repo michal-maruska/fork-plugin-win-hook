@@ -18,12 +18,12 @@
 
 using Env       = WindowsEnvironment;
 using Archive   = CircularArchive<ForkInfo, Env::PlatformArchive>;
-using Processor = forkNS::forkingMachine<Env, UserspaceTrait>;
+using Processor = forkNS::forkingMachine<Env, UserspaceTrait, circular_buffer>;
 
 FILE* g_event_log = nullptr;
 uint64_t g_event_seq = 0;
 
-namespace forkNS { extern template class forkingMachine<Env, UserspaceTrait>; }
+// namespace forkNS { extern template class forkingMachine<Env, UserspaceTrait,>; }
 
 Env       g_env;
 Processor g_processor(&g_env);

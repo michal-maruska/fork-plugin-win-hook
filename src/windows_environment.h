@@ -2,6 +2,7 @@
 #include <windows.h>
 
 #include "platform.h" // wherever your core template lives
+#define HAS_STD_LIBRARY 1
 #include "circular.h"
 #include <cstdarg>
 #include <cstdio>
@@ -41,7 +42,7 @@ public:
         ae.time = e.raw.time;
     }
 
-    void relay_event(const WindowsEvent& ev) const {
+    void output(const WindowsEvent& ev, fork_reason_t reason, Keycode code) const {
         INPUT input{};
         input.type = INPUT_KEYBOARD;
         input.ki.wVk = static_cast<WORD>(ev.raw.vkCode);
@@ -63,12 +64,13 @@ public:
         va_end(args);
         OutputDebugStringA(buf);
     }
-    void vlog(const char* fmt, va_list ap) const {
+    int vlog(const char* fmt, va_list ap) const {
         char buf[256];
         vsnprintf(buf, sizeof(buf), fmt, ap);
         OutputDebugStringA(buf);
+        return 0;
     }
-    void fmt_event(const char* msg, const WindowsEvent& e) const {
+    void log_event(const char* msg, const WindowsEvent& e) const {
         printf("%s: vk=%lu %s time=%lu\n", msg,
                (unsigned long)detail_of(e),
                press_p(e) ? "down" : "up",
