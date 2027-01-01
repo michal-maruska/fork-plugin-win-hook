@@ -8,6 +8,11 @@
 #include <cstdarg>
 #include <cstdio>
 
+// Builds without FORK_KEY_LOG contain no code which logs keys.
+#ifndef FORK_KEY_LOG
+#define FORK_KEY_LOG 0
+#endif
+
 struct WindowsEvent {
     KBDLLHOOKSTRUCT raw;
     bool key_down;
@@ -79,25 +84,44 @@ public:
         SendInput(1, &input, sizeof(INPUT));
     }
 
-    void log(const char* fmt ...) const {
-        char buf[256];
+    // The one switch for log(), vlog() and log_event(), the only ways the hook
+    // and the core write anything about keys. Off until asked for.
+    static constexpr bool HAS_KEY_LOG = FORK_KEY_LOG;
+    void set_logging(bool on) { logging_ = HAS_KEY_LOG && on; }
+    bool logging() const { return logging_; }
+
+    // Startup and configuration problems: always written, never about keys typed.
+    void diag(const char* fmt, ...) const {
         va_list args;
         va_start(args, fmt);
-        vsnprintf(buf, sizeof(buf), fmt, args);
+        write(fmt, args);
         va_end(args);
-        OutputDebugStringA(buf);
+    }
+
+    void log(const char* fmt, ...) const {
+#if FORK_KEY_LOG
+        if (!logging_) return;
+        va_list args;
+        va_start(args, fmt);
+        write(fmt, args);
+        va_end(args);
+#else
+        (void)fmt;
+#endif
     }
     int vlog(const char* fmt, va_list ap) const {
-        char buf[256];
-        vsnprintf(buf, sizeof(buf), fmt, ap);
-        OutputDebugStringA(buf);
+#if FORK_KEY_LOG
+        if (logging_) write(fmt, ap);
+#else
+        (void)fmt; (void)ap;
+#endif
         return 0;
     }
     void log_event(const char* msg, const WindowsEvent& e) const {
-        printf("%s: vk=%lu %s time=%lu\n", msg,
-               (unsigned long)detail_of(e),
-               press_p(e) ? "down" : "up",
-               (unsigned long)time_of(e));
+        log("%s: vk=%lu %s time=%lu\n", msg,
+            (unsigned long)detail_of(e),
+            press_p(e) ? "down" : "up",
+            (unsigned long)time_of(e));
     }
     void free_event(WindowsEvent* pe) const { (void)pe; }
     void rewrite_event(WindowsEvent& pe, Keycode code) {
@@ -108,5 +132,12 @@ public:
     }
 
 private:
+    static void write(const char* fmt, va_list ap) {
+        char buf[256];
+        vsnprintf(buf, sizeof(buf), fmt, ap);
+        OutputDebugStringA(buf);
+    }
+
+    bool logging_ = false;
     NumpadLayer layer;
 };
