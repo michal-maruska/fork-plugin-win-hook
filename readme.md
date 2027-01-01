@@ -27,6 +27,14 @@ Then again "Reload config".
 
 ## Debugging
 
+Released builds contain no key logging and have no "Debug logging" menu item. They only report
+startup and configuration problems.
+
+To log keys, use the `fork-windows-hook-keylog` CI artifact, or configure with
+`-DFORK_KEY_LOG=ON`. Logging is off at every start. "Debug logging" in the tray menu turns it on
+until you exit; the icon is red while it is on. To have it on from startup, set the DWORD `debug`
+to 1 under `HKCU\Software\ForkingMachine` by hand.
+
 download DebugView https://learn.microsoft.com/en-us/sysinternals/downloads/debugview
 invoke ... dbgview64 from the zip (Agree to license)
 
@@ -36,4 +44,4 @@ session attached to the process shows the same output.
 Event Viewer is still useful if the program crashes: look under Windows Logs → Application for an "Application
 Error" entry naming fork-windows-hook.exe.
 
-Since this log includes key codes, don't type passwords while capturing, and check a capture before sharing it.
+Since the key log includes what you type, don't type passwords while capturing, and check a capture before sharing it.
