@@ -4,6 +4,7 @@
 #include "forking_machine/platform.h" // wherever your core template lives
 #define HAS_STD_LIBRARY 1
 #include "forking_machine/circular.h"
+#include "virtual_layer.h"
 #include <cstdarg>
 #include <cstdio>
 
@@ -42,22 +43,34 @@ public:
         ae.time = e.raw.time;
     }
 
-    void output(const WindowsEvent& ev, fork_reason_t reason, Keycode code) const {
+    void output(const WindowsEvent& ev, fork_reason_t reason, Keycode code) {
+        // A "self-forked" key (quickly re-pressed) is released with
+        // reason_release and its own code: that is not a remapping.
+        const bool remapped = reason != fork_reason_t::reason_none && code != ev.raw.vkCode;
+
+        if (remapped && code == NumpadLayer::LAYER_VK) {
+            layer.hold(static_cast<std::uint8_t>(ev.raw.vkCode), ev.key_down);
+            return; // private code: nothing reaches the system
+        }
+
         INPUT input{};
         input.type = INPUT_KEYBOARD;
+        bool extended = (ev.raw.flags & LLKHF_EXTENDED) != 0;
 
-        if (reason  != fork_reason_t::reason_none) {
-          input.ki.wVk = static_cast<WORD>(code);
-
-          DWORD new_scan_code = static_cast<DWORD>(MapVirtualKey(code, MAPVK_VK_TO_VSC));
-          input.ki.wScan = static_cast<WORD>(new_scan_code);
+        if (remapped) {
+            input.ki.wVk = static_cast<WORD>(code);
+            input.ki.wScan = static_cast<WORD>(MapVirtualKey(code, MAPVK_VK_TO_VSC));
+        } else if (const WORD vk = layer.translate(static_cast<std::uint8_t>(ev.raw.scanCode),
+                                                   extended, ev.key_down)) {
+            input.ki.wVk = vk;
+            input.ki.wScan = static_cast<WORD>(MapVirtualKey(vk, MAPVK_VK_TO_VSC));
         } else {
             input.ki.wVk = static_cast<WORD>(ev.raw.vkCode);
             input.ki.wScan = static_cast<WORD>(ev.raw.scanCode);
         }
 
         input.ki.dwFlags = ev.key_down ? 0 : KEYEVENTF_KEYUP;
-        if (ev.raw.flags & LLKHF_EXTENDED) {
+        if (extended) {
             input.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
         }
         log("output: %u / %u", input.ki.wVk, input.ki.wScan);
@@ -93,4 +106,7 @@ public:
         pe.raw.vkCode = code;
         pe.raw.scanCode = new_scan_code;
     }
+
+private:
+    NumpadLayer layer;
 };
