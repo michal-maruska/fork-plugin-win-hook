@@ -31,7 +31,6 @@ HHOOK     g_kbd_hook = nullptr;
 HHOOK     g_mouse_hook = nullptr;
 UINT_PTR  g_timer_id  = 0;
 HWND      g_msg_window = nullptr;
-bool      g_debug_enabled = false;
 
 constexpr UINT_PTR TIMER_ID = 1;
 
@@ -150,6 +149,12 @@ struct FileDumper {
 FileDumper file_dumper;
 #endif
 
+// wrapper and core are switched together; stays off without FORK_KEY_LOG
+void set_key_logging(bool on) {
+    g_env.set_logging(on);
+    g_processor.set_debug(g_env.logging());
+}
+
 // red icon while keys are being logged
 void update_tray_icon(DWORD action) {
     NOTIFYICONDATA nid{};
@@ -222,50 +227,18 @@ void save_configuration_to_registry(Processor& processor) {
     }
 }
 
-static LSTATUS
-restore_global_value(IN HKEY hKey,
-                     LPCWSTR valueNameW,
-                     Processor& processor,
-                     int attribute)
-{
-    // UNICODE_STRING ValueName;
-    // RtlInitUnicodeString(&ValueName, ValueNameW);
-    DWORD value;
-    DWORD type  = 0;
-    DWORD size = sizeof(DWORD);
-
-    LSTATUS status = RegQueryValueExW(hKey,
-                                      valueNameW,
-                                      nullptr,
-                                      &type,
-                                      reinterpret_cast<LPBYTE>(&value),
-                                      &size);
-
-    if (status == ERROR_SUCCESS) {
-        if (type != REG_DWORD) {
-            // Unexpected type — bail out or coerce as needed.
-            return ERROR_DATATYPE_MISMATCH;
-        }
-        processor.configure_global((enum fork_configuration_t) attribute, value, SET);
-    } else {
-        g_env.log("configuration value %S not found\n", valueNameW);
-    }
-    return status;
-}
-
-
 void restore_configuration_from_registry(Processor& processor) {
     HKEY hKey;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\ForkingMachine", 0, KEY_READ, &hKey) != ERROR_SUCCESS)
         return; // no saved config: fine, defaults stand
 
-    restore_global_value(hKey,
-                         L"debug",
-                         processor,
-                         fork_configure_debug);
-
-    // stupid: processor should be also g_
-    g_debug_enabled = processor.configure_global(fork_configure_debug, NO_VALUE, GET);
+    // only ever set by hand; the menu does not save it
+    DWORD debug = 0, debug_type = 0, debug_size = sizeof(debug);
+    if (RegQueryValueExW(hKey, L"debug", nullptr, &debug_type,
+                          reinterpret_cast<BYTE*>(&debug), &debug_size) == ERROR_SUCCESS
+        && debug_type == REG_DWORD) {
+        set_key_logging(debug != 0);
+    }
 
     ULONG binary_values[MAX_FORKS];
     DWORD size = sizeof(binary_values), type;
@@ -348,7 +321,9 @@ LRESULT CALLBACK MsgWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             HMENU menu = CreatePopupMenu();
             AppendMenuW(menu, MF_STRING, 1, L"Reload config");
             AppendMenuW(menu, MF_STRING, 2, L"Exit");
-            AppendMenuW(menu, MF_STRING | (g_debug_enabled ? MF_CHECKED : 0), 3, L"Debug logging");
+            if constexpr (Env::HAS_KEY_LOG) {
+                AppendMenuW(menu, MF_STRING | (g_env.logging() ? MF_CHECKED : 0), 3, L"Debug logging");
+            }
             AppendMenuW(menu, MF_STRING | (is_start_on_login_enabled() ? MF_CHECKED : 0), 4, L"Start at login");
 
             POINT pt; GetCursorPos(&pt);
@@ -363,9 +338,8 @@ LRESULT CALLBACK MsgWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 break;
             case 2: PostQuitMessage(0); break;
             case 3:
-                g_debug_enabled = !g_debug_enabled; // as int
-                g_processor.configure_global(fork_configure_debug, g_debug_enabled, SET);
-                // ....
+                set_key_logging(!g_env.logging());
+                update_tray_icon(NIM_MODIFY);
                 break;
             case 4:
                 set_start_on_login(!is_start_on_login_enabled());
@@ -392,6 +366,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
   //    SetUnhandledExceptionFilter(crash_filter);
 
     g_env.diag("main!\n");
+    set_key_logging(false);           // the core starts with its debug flag on
     g_env.diag("restore config from registry\n");
     restore_configuration_from_registry(g_processor);   // from the earlier message
     g_env.diag("restored config from registry\n");
