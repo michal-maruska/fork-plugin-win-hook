@@ -269,12 +269,12 @@ void restore_configuration_from_registry(Processor& processor) {
 // same "keycode fork-keycode" text format as the Xorg tool reads
 bool load_config_from_file(const std::wstring& path, Processor& processor) {
     if (!std::filesystem::exists(path)) {
-        g_env.log("config file not found at: %ls\n", path.c_str());
+        g_env.diag("config file not found at: %ls\n", path.c_str());
         return false;
     }
     std::wifstream in(path);
     if (!in) {
-        g_env.log("failed to open file %ls\n", path.c_str());
+        g_env.diag("failed to open file %ls\n", path.c_str());
         return false;
     }
 
@@ -284,7 +284,7 @@ bool load_config_from_file(const std::wstring& path, Processor& processor) {
         unsigned key, fork;
         if (ls >> key >> fork) {
             if (key < MAX_KEYCODE) {
-                g_env.log("forking %d to  %d\n", key, fork);
+                g_env.diag("forking %d to  %d\n", key, fork);
                 processor.configure_key(fork_configure_key_fork, key, fork, SET);
             }
         }
@@ -339,7 +339,7 @@ LRESULT CALLBACK MsgWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
             int cmd = TrackPopupMenu(menu, TPM_RETURNCMD, pt.x, pt.y, 0, hwnd, nullptr);
             switch (cmd) {
             case 1:
-                g_env.log("reload config\n");
+                g_env.diag("reload config\n");
                 if (load_config_from_file(config_path(), g_processor)) {
                     save_configuration_to_registry(g_processor);
                 };
@@ -374,10 +374,10 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS* ep) {
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
   //    SetUnhandledExceptionFilter(crash_filter);
 
-    g_env.log("main!\n");
-    g_env.log("restore config from registry\n");
+    g_env.diag("main!\n");
+    g_env.diag("restore config from registry\n");
     restore_configuration_from_registry(g_processor);   // from the earlier message
-    g_env.log("restored config from registry\n");
+    g_env.diag("restored config from registry\n");
 
     // in WinMain:
     // g_event_log=open()
@@ -387,7 +387,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
     RegisterClassW(&wc);
     g_msg_window = CreateWindowExW(0, L"ForkMsgWin", L"", 0, 0,0,0,0, HWND_MESSAGE, nullptr, hInstance, nullptr);
     if (!g_msg_window) {
-        g_env.log("CreateWindowExW failed: %lu\n", GetLastError());
+        g_env.diag("CreateWindowExW failed: %lu\n", GetLastError());
     }
 
     // toolbar:
@@ -406,7 +406,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
         g_env.log("Shell_NotifyIcon NIM_ADD failed: %lu\n", GetLastError());
     }
 
-    g_env.log("register hotkey Ctrol | Alt+F9\n");
+    g_env.diag("register hotkey Ctrol | Alt+F9\n");
     // hotkey:
     RegisterHotKey(g_msg_window, HOTKEY_ANNOTATE, MOD_CONTROL | MOD_ALT, VK_F9);
 
