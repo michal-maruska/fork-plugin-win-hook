@@ -150,6 +150,23 @@ struct FileDumper {
 FileDumper file_dumper;
 #endif
 
+// red icon while keys are being logged
+void update_tray_icon(DWORD action) {
+    NOTIFYICONDATA nid{};
+    nid.cbSize = sizeof(nid);
+    nid.hWnd = g_msg_window;          // reuse the message-only window from the timer code
+    nid.uID = 1;
+    nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+    nid.uCallbackMessage = WM_APP + 1;
+    const bool logging = g_env.logging();
+    nid.hIcon = LoadIcon(nullptr, logging ? IDI_ERROR : IDI_APPLICATION); // placeholders; real icons later
+    wcscpy_s(nid.szTip, logging ? L"ForkingMachine: LOGGING KEYS" : L"ForkingMachine");
+
+    if (!Shell_NotifyIcon(action, &nid)) {
+        g_env.diag("Shell_NotifyIcon failed: %lu\n", GetLastError());
+    }
+}
+
 constexpr auto kRunKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr auto kRunValueName = L"ForkingMachine";
 
@@ -391,20 +408,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
     }
 
     // toolbar:
-    NOTIFYICONDATA nid{};
-    nid.cbSize = sizeof(nid);
-    nid.hWnd = g_msg_window;          // reuse the message-only window from the timer code
-    nid.uID = 1;
-
-    nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
-    nid.uCallbackMessage = WM_APP + 1;
-    nid.hIcon = LoadIcon(nullptr, IDI_APPLICATION); // placeholder; real icon later
-    wcscpy_s(nid.szTip, L"ForkingMachine");
-
-    BOOL ok = Shell_NotifyIcon(NIM_ADD, &nid);
-    if (!ok) {
-        g_env.log("Shell_NotifyIcon NIM_ADD failed: %lu\n", GetLastError());
-    }
+    update_tray_icon(NIM_ADD);
 
     g_env.diag("register hotkey Ctrol | Alt+F9\n");
     // hotkey:
