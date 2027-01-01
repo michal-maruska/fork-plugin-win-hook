@@ -1,8 +1,9 @@
 name: windows-hook-build
+run-name: "Build  — ${{ github.event.repository.name }} ${{ github.ref_name }}"
 
 on:
   push:
-    branches: ['**']
+    branches: ['main']
     tags: ['v*']
   workflow_dispatch: {}
 
