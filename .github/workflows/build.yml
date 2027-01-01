@@ -25,43 +25,43 @@ jobs:
       - run: pip install conan
       - run: conan profile detect
       - run: conan export core
-      - run: conan install . --output-folder=build --build=missing -s build_type=Release -s compiler.cppstd=20 -s compiler.runtime=static -c tools.cmake.cmaketoolchain:generator=Ninja
+      - run: conan install . --build=missing -s build_type=Release -s compiler.cppstd=20 -s compiler.runtime=static -c tools.cmake.cmaketoolchain:generator=Ninja
       - run: cmake --preset conan-release
         # -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake"
       - run: cmake --build --preset conan-release
       - run: ctest --preset conan-release --output-on-failure
 
       # second variant with key logging: a CI artifact only, never released
-      - run: cmake -S . -B build-keylog -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DFORK_KEY_LOG=ON -DBUILD_TESTING=OFF
-      - run: cmake --build build-keylog
+      - run: cmake --preset conan-release -B build/keylog --toolchain "${{ github.workspace }}/build/Release/generators/conan_toolchain.cmake" -DFORK_KEY_LOG=ON -DBUILD_TESTING=OFF
+      - run: cmake --build build/keylog
 
       - uses: actions/upload-artifact@v7
         with:
           name: fork-windows-hook-keylog
           path: |
-            build-keylog/fork-windows-hook.exe
-            build-keylog/fork-windows-hook.pdb
+            build/keylog/fork-windows-hook.exe
+            build/keylog/fork-windows-hook.pdb
 
       # - run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       # - run: cmake --build build --config Release
 
       - name: Smoke-run the hook binary
         run: |
-          Start-Process -FilePath build\fork-windows-hook.exe -PassThru | ForEach-Object { Start-Sleep -Seconds 2; Stop-Process -Id $_.Id }
+          Start-Process -FilePath build\Release\fork-windows-hook.exe -PassThru | ForEach-Object { Start-Sleep -Seconds 2; Stop-Process -Id $_.Id }
         shell: pwsh
 
       - uses: actions/upload-artifact@v7
         with:
           name: fork-windows-hook
           path: |
-            build/fork-windows-hook.exe
-            build/fork-windows-hook.pdb
+            build/Release/fork-windows-hook.exe
+            build/Release/fork-windows-hook.pdb
 
       - uses: softprops/action-gh-release@v3
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: |
-            build/fork-windows-hook.exe
+            build/Release/fork-windows-hook.exe
             config.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
