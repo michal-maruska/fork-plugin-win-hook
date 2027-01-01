@@ -31,6 +31,17 @@ jobs:
       - run: cmake --build --preset conan-release
       - run: ctest --preset conan-release --output-on-failure
 
+      # second variant with key logging: a CI artifact only, never released
+      - run: cmake -S . -B build-keylog -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake -DFORK_KEY_LOG=ON -DBUILD_TESTING=OFF
+      - run: cmake --build build-keylog
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fork-windows-hook-keylog
+          path: |
+            build-keylog/fork-windows-hook.exe
+            build-keylog/fork-windows-hook.pdb
+
       # - run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       # - run: cmake --build build --config Release
 
