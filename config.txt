@@ -1,6 +1,6 @@
 # Sample config file for forking keys to modifiers:
 
-# A -> Shift
-65 160
+# A -> numpad layer: uio=789 jkl=456 m,.=123 space=0
+65 151
 # space -> Shift
 32 160
