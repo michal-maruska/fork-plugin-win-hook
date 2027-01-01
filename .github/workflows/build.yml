@@ -29,6 +29,7 @@ jobs:
       - run: cmake --preset conan-release
         # -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_TOOLCHAIN_FILE=build/conan_toolchain.cmake"
       - run: cmake --build --preset conan-release
+      - run: ctest --preset conan-release --output-on-failure
 
       # - run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       # - run: cmake --build build --config Release
