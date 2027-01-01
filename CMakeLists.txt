@@ -4,6 +4,8 @@ project(fork_windows_hook)
 
 find_package(forking_machine CONFIG REQUIRED)
 
+option(FORK_KEY_LOG "Compile in key logging (for debugging, never for releases)" OFF)
+
 # the hook needs Win32; the tests build anywhere
 if(WIN32)
     add_executable(fork-windows-hook WIN32 src/main.cpp)
@@ -16,6 +18,7 @@ if(WIN32)
 
     target_compile_definitions(fork-windows-hook PRIVATE UNICODE _UNICODE NOMINMAX)
     target_compile_definitions(fork-windows-hook PRIVATE _WIN32_WINNT=0x0A00 WINVER=0x0A00)  # targets Win10+
+    target_compile_definitions(fork-windows-hook PRIVATE FORK_KEY_LOG=$<BOOL:${FORK_KEY_LOG}>)
 endif()
 
 include(CTest)  # BUILD_TESTING, ON by default
