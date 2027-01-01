@@ -113,7 +113,7 @@ LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lParam) {
         int key_code = static_cast<int>(kb->vkCode & 0xFF);
 
         if (key_down) {
-            if (!key_is_down(key_code)) {
+            if (1) { // AR filter: !key_is_down(key_code)
                 set_key_down(key_code);
                 WindowsEvent ev{*kb, key_down};
 
