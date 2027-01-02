@@ -1,3 +1,41 @@
+## Why?
+
+If you write code, you type ( ) { } [ ] = _ / all day, and they're scattered: on the number row, behind Shift, off to the far right. On many European layouts it's worse, with brackets and braces behind AltGr.
+
+Each one means a stretch or a two-key contortion, and your hand leaves its home position and has to find the way back.
+
+With _ForkingMachine_, the symbols come to your fingers:
+
+Stay on the home row. Hold D, J or another layer-key with *one hand*, and type the symbol with the *other* hand -- no reaching for modifiers.
+The switch is a letter-key your finger is already **resting** on.
+Same symbols on every layout. Your brackets stay put whether Windows is set to US, Italian or Czech.
+Your own arrangement. Put the characters you use most under your **strongest** fingers.
+
+Is it for you? If you've ever remapped a key, envied a programmable keyboard, or wished "{" were closer, probably yes.
+It takes a few days to get used to holding a letter, so start with the handful of symbols you type most.
+
+## How it works
+Hold a letter, unlock a keyboard. Extra symbols on the keys you already have.
+
+More characters, no new hardware. ForkingMachine puts extra layers on top of your usual Windows keyboard layout.
+
+Your _letter_ keys are the *switches*. Tap A and it types a (as usual). But hold A a moment longer and it opens a layer:
+
+A + U → 7, with a whole number pad under your right hand
+A + S → (
+D + S → #
+
+
+Out of the box, A and J open the first layer, and D and K the second, so either hand can hold while the other types.
+Make it yours. Layers are plain text lines in a config file: choose which keys open them and what every key types,
+including characters such as « or ê.
+
+You're in control. Layers are off until you switch on "Enriched keymap" in the tray menu. While it's off, A, J, D and K are ordinary keys.
+While layers are on, holding one of these four keys opens its layer instead of repeating the letter.
+
+If you need to repeate them, just tap shortly and repress to get them repeated.
+
+
 ## Installation
 
 1. Download `fork-windows-hook.exe` and `config.txt` from the latest release.
@@ -40,6 +78,10 @@ types is set in `config.txt`:
 - The file is UTF-8. It is read at start and on "Reload config".
 - With two layer keys down, the last one pressed wins.
 
+## Security
+Released builds don't log what you type, and the app has no networking code.
+
+
 ## Debugging
 
 Released builds contain no key logging and have no "Debug logging" menu item. They only report
@@ -60,3 +102,8 @@ Event Viewer is still useful if the program crashes: look under Windows Logs →
 Error" entry naming fork-windows-hook.exe.
 
 Since the key log includes what you type, don't type passwords while capturing, and check a capture before sharing it.
+
+## Mac OS, Linux?
+Linux: [Xorg](https://github.com/michal-maruska/xorg-fork-plugin), and Wayland through [libinput](https://github.com/michal-maruska/fork-libinput/).
+
+macOS: stay tuned, it's being worked on.
