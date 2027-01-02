@@ -3,6 +3,7 @@
 #include "forking_machine/fork_base.h"
 #include "forking_machine/userspace.h"
 #include "windows_environment.h"
+#include "layer_config.h"
 #include "forking_machine/circular_archive.h"
 
 #include <fstream>
@@ -206,6 +207,20 @@ const bool GET=false;
 const short NO_FORK = 0;
 const int NO_VALUE = 0;
 
+// the menu choice; the layers themselves are only in config.txt
+constexpr auto kEnrichedKeymapValue = L"enriched-keymap";
+
+void save_enriched_keymap_to_registry() {
+    HKEY hKey;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\ForkingMachine", 0, nullptr,
+                         0, KEY_WRITE, nullptr, &hKey, nullptr) == ERROR_SUCCESS) {
+        const DWORD value = g_env.layers().enabled();
+        RegSetValueExW(hKey, kEnrichedKeymapValue, 0, REG_DWORD,
+                        reinterpret_cast<const BYTE*>(&value), sizeof(value));
+        RegCloseKey(hKey);
+    }
+}
+
 void save_configuration_to_registry(Processor& processor) {
     ULONG binary_values[MAX_FORKS];
     int top = 0;
@@ -240,6 +255,13 @@ void restore_configuration_from_registry(Processor& processor) {
         set_key_logging(debug != 0);
     }
 
+    DWORD enriched = 0, enriched_type = 0, enriched_size = sizeof(enriched);
+    if (RegQueryValueExW(hKey, kEnrichedKeymapValue, nullptr, &enriched_type,
+                          reinterpret_cast<BYTE*>(&enriched), &enriched_size) == ERROR_SUCCESS
+        && enriched_type == REG_DWORD) {
+        g_env.layers().set_enabled(enriched != 0);
+    }
+
     ULONG binary_values[MAX_FORKS];
     DWORD size = sizeof(binary_values), type;
     if (RegQueryValueExW(hKey, L"binary-forks", nullptr, &type,
@@ -256,26 +278,38 @@ void restore_configuration_from_registry(Processor& processor) {
 }
 
 
-// same "keycode fork-keycode" text format as the Xorg tool reads
+// "keycode fork-keycode" lines, the same format as the Xorg tool reads,
+// plus the layer lines of layer_config.h. UTF-8.
 bool load_config_from_file(const std::wstring& path, Processor& processor) {
     if (!std::filesystem::exists(path)) {
         g_env.diag("config file not found at: %ls\n", path.c_str());
         return false;
     }
-    std::wifstream in(path);
+    std::ifstream in{std::filesystem::path(path)};
     if (!in) {
         g_env.diag("failed to open file %ls\n", path.c_str());
         return false;
     }
 
-    std::wstring line;
-    while (std::getline(in, line)) {
-        std::wistringstream ls(line);
-        unsigned key, fork;
-        if (ls >> key >> fork) {
-            if (key < MAX_KEYCODE) {
-                g_env.diag("forking %d to  %d\n", key, fork);
-                processor.configure_key(fork_configure_key_fork, key, fork, SET);
+    g_env.layers().clear_keymap();   // the file is the whole keymap
+
+    std::string line, error;
+    for (int number = 1; std::getline(in, line); ++number) {
+        if (number == 1 && line.starts_with("\xEF\xBB\xBF")) line.erase(0, 3);  // Notepad's BOM
+        if (layer_config::apply_line(line, g_env.layers(), error)) {
+            if (!error.empty()) g_env.diag("config line %d: %s\n", number, error.c_str());
+            continue;
+        }
+        std::istringstream ls(line);
+        unsigned key;
+        std::string target;
+        if (ls >> key >> target) {
+            const auto fork = layer_config::parse_fork_target(target);
+            if (key < MAX_KEYCODE && fork) {
+                g_env.diag("forking %u to %s\n", key, target.c_str());
+                processor.configure_key(fork_configure_key_fork, key, *fork, SET);
+            } else {
+                g_env.diag("config line %d: cannot fork %u to %s\n", number, key, target.c_str());
             }
         }
     }
@@ -325,6 +359,7 @@ LRESULT CALLBACK MsgWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 AppendMenuW(menu, MF_STRING | (g_env.logging() ? MF_CHECKED : 0), 3, L"Debug logging");
             }
             AppendMenuW(menu, MF_STRING | (is_start_on_login_enabled() ? MF_CHECKED : 0), 4, L"Start at login");
+            AppendMenuW(menu, MF_STRING | (g_env.layers().enabled() ? MF_CHECKED : 0), 5, L"Enriched keymap");
 
             POINT pt; GetCursorPos(&pt);
             SetForegroundWindow(hwnd); // required so the menu dismisses correctly
@@ -334,6 +369,7 @@ LRESULT CALLBACK MsgWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 g_env.diag("reload config\n");
                 if (load_config_from_file(config_path(), g_processor)) {
                     save_configuration_to_registry(g_processor);
+                    save_enriched_keymap_to_registry();
                 };
                 break;
             case 2: PostQuitMessage(0); break;
@@ -343,6 +379,11 @@ LRESULT CALLBACK MsgWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 break;
             case 4:
                 set_start_on_login(!is_start_on_login_enabled());
+                break;
+            case 5:
+                g_env.layers().set_enabled(!g_env.layers().enabled());
+                save_enriched_keymap_to_registry();
+                break;
             }
             DestroyMenu(menu);
         }
@@ -369,6 +410,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE, LPSTR, int) {
     set_key_logging(false);           // the core starts with its debug flag on
     g_env.diag("restore config from registry\n");
     restore_configuration_from_registry(g_processor);   // from the earlier message
+    // the layers live only in the file; what it says also overrides the registry
+    load_config_from_file(config_path(), g_processor);
     g_env.diag("restored config from registry\n");
 
     // in WinMain:

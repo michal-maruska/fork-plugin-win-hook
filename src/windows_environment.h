@@ -52,37 +52,43 @@ public:
         // A "self-forked" key (quickly re-pressed) is released with
         // reason_release and its own code: that is not a remapping.
         const bool remapped = reason != fork_reason_t::reason_none && code != ev.raw.vkCode;
+        const bool extended = (ev.raw.flags & LLKHF_EXTENDED) != 0;
 
-        if (remapped && code == NumpadLayer::LAYER_VK) {
-            layer.hold(static_cast<std::uint8_t>(ev.raw.vkCode), ev.key_down);
-            return; // private code: nothing reaches the system
-        }
+        const auto out = layers_.route(static_cast<std::uint8_t>(ev.raw.vkCode),
+                                       static_cast<std::uint8_t>(ev.raw.scanCode),
+                                       extended, ev.key_down,
+                                       remapped, static_cast<std::uint16_t>(code));
 
         INPUT input{};
         input.type = INPUT_KEYBOARD;
-        bool extended = (ev.raw.flags & LLKHF_EXTENDED) != 0;
+        input.ki.dwFlags = ev.key_down ? 0 : KEYEVENTF_KEYUP;
 
-        if (remapped) {
-            input.ki.wVk = static_cast<WORD>(code);
-            input.ki.wScan = static_cast<WORD>(MapVirtualKey(code, MAPVK_VK_TO_VSC));
-        } else if (const WORD vk = layer.translate(static_cast<std::uint8_t>(ev.raw.scanCode),
-                                                   extended, ev.key_down)) {
-            input.ki.wVk = vk;
-            input.ki.wScan = static_cast<WORD>(MapVirtualKey(vk, MAPVK_VK_TO_VSC));
-        } else {
+        switch (out.kind) {
+        case VirtualLayer::Kind::nothing:
+            return;
+        case VirtualLayer::Kind::character:
+            input.ki.wScan = out.code;
+            input.ki.dwFlags |= KEYEVENTF_UNICODE;
+            break;
+        case VirtualLayer::Kind::virtual_key:
+            input.ki.wVk = out.code;
+            input.ki.wScan = static_cast<WORD>(MapVirtualKey(out.code, MAPVK_VK_TO_VSC));
+            if (extended) input.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+            break;
+        case VirtualLayer::Kind::as_is:
             input.ki.wVk = static_cast<WORD>(ev.raw.vkCode);
             input.ki.wScan = static_cast<WORD>(ev.raw.scanCode);
-        }
-
-        input.ki.dwFlags = ev.key_down ? 0 : KEYEVENTF_KEYUP;
-        if (extended) {
-            input.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+            if (extended) input.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+            break;
         }
         log("output: %u / %u", input.ki.wVk, input.ki.wScan);
 
         input.ki.dwExtraInfo = INJECTED_MARKER;
         SendInput(1, &input, sizeof(INPUT));
     }
+
+    // the hidden key layers: configured and switched by main
+    VirtualLayer& layers() { return layers_; }
 
     // The one switch for log(), vlog() and log_event(), the only ways the hook
     // and the core write anything about keys. Off until asked for.
@@ -139,5 +145,5 @@ private:
     }
 
     bool logging_ = false;
-    NumpadLayer layer;
+    VirtualLayer layers_;
 };

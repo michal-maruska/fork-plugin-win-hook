@@ -1,6 +1,37 @@
-# Sample config file for forking keys to modifiers:
+# Sample config file for forking keys to modifiers (UTF-8).
 
-# A -> numpad layer: uio=789 jkl=456 m,.=123 space=0
-65 151
+# keycode target: a decimal virtual-key code, or a layer L1..L9
+# A -> layer L1
+65 L1
 # space -> Shift
 32 160
+
+# The same layer from the right hand, and a second layer. Uncomment to use.
+# J -> layer L1
+# 74 L1
+# D, K -> layer L2
+# 68 L2
+# 75 L2
+
+# Hidden layers work only with the enriched keymap on: tray menu, or uncomment
+# (then it wins over the menu at each start and reload).
+# enriched-keymap on
+
+# layer L<n> <keys> <one character per key>
+# Keys are positions, named as on a US keyboard.
+layer L1 qwert !{}}@
+layer L1 asdfg ?()/_
+layer L1 zxcvb ,[]]'
+layer L1 yhn =<>
+layer L1 uiop 789"
+layer L1 jkl; 456.
+layer L1 m,. 123
+layer L1 "space" 0
+
+layer L2 qwert !'|^`
+layer L2 asdfg ?#*/_
+layer L2 zxcvb ,[:\+
+layer L2 yhn %&$
+layer L2 uiop {|}"
+layer L2 jkl; ~/,,
+layer L2 m,. @..

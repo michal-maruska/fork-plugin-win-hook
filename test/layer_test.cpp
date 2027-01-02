@@ -1,4 +1,4 @@
-// Runs the real KeyProcessor + NumpadLayer without Windows (ctest).
+// Runs the real KeyProcessor + VirtualLayer without Windows (ctest).
 #include <cstdarg>
 #include <cstdio>
 #include <string>
@@ -7,7 +7,7 @@
 #include "forking_machine/circular.h"
 #include "forking_machine/machine.h"
 #include "forking_machine/userspace.h"
-#include "virtual_layer.h"
+#include "layer_config.h"
 
 struct Ev { unsigned vk; std::uint8_t scan; bool down; unsigned t; };
 
@@ -19,7 +19,7 @@ struct Env {
     struct PlatformArchive {};
     using Keycode = unsigned;
     using Time = unsigned;
-    NumpadLayer layer;
+    VirtualLayer layer;
 
     Keycode detail_of(const Ev& e) const { return e.vk; }
     Time time_of(const Ev& e) const { return e.t; }
@@ -33,15 +33,15 @@ struct Env {
     int vlog(const char*, va_list) const { return 0; }
     void log_event(const char*, const Ev&) const {}
 
-    // same decisions as WindowsEnvironment::output
     void output(const Ev& ev, fork_reason_t reason, Keycode code) {
         const bool remapped = reason != fork_reason_t::reason_none && code != ev.vk;
-        if (remapped && code == NumpadLayer::LAYER_VK) { layer.hold(ev.vk, ev.down); return; }
-        unsigned vk = remapped ? code : ev.vk;
-        if (!remapped)
-            if (auto n = layer.translate(ev.scan, false, ev.down)) vk = n;
+        const auto o = layer.route(ev.vk, ev.scan, false, ev.down, remapped, code);
+        if (o.kind == VirtualLayer::Kind::nothing) return;
         out += ev.down ? '+' : '-';
-        if (vk >= 0x60 && vk <= 0x69) out += "n" + std::to_string(vk - 0x60);
+        const unsigned vk = o.kind == VirtualLayer::Kind::as_is ? ev.vk : o.code;
+        if (o.kind == VirtualLayer::Kind::character)
+            out += std::string{'\'', static_cast<char>(o.code), '\''};
+        else if (vk >= 0x60 && vk <= 0x69) out += "n" + std::to_string(vk - 0x60);
         else if (vk == 0xA0) out += "shift";
         else if (vk == ' ') out += "sp";
         else out += static_cast<char>(vk);
@@ -49,22 +49,39 @@ struct Env {
     }
 };
 
+static void configure(VirtualLayer& layer) {
+    std::string error;
+    for (const char* line : {"enriched-keymap on", "layer L1 u 7", "layer L1 s (",
+                             "layer L1 \"space\" 0", "layer L2 s #"}) {
+        if (!layer_config::apply_line(line, layer, error) || !error.empty()) {
+            std::printf("config line rejected: %s\n", line);
+            ++failures;
+        }
+    }
+}
+
 using Machine = forkNS::forkingMachine<Env, UserspaceTrait, circular_buffer>;
 
 constexpr Ev key(char which, bool down, unsigned t) {
     switch (which) {
     case 'a': return {'A', 0x1E, down, t};
     case 'u': return {'U', 0x16, down, t};
+    case 's': return {'S', 0x1F, down, t};
+    case 'd': return {'D', 0x20, down, t};
     default:  return {' ', 0x39, down, t};
     }
 }
 
-static void run(const char* name, std::initializer_list<Ev> events, const std::string& want) {
+static void run(const char* name, std::initializer_list<Ev> events, const std::string& want,
+                bool enriched = true) {
     auto* env = new Env;
+    configure(env->layer);
+    env->layer.set_enabled(enriched);
     Machine m(env);            // owns env
     m.set_debug(0);
-    m.configure_key(fork_configure_key_fork, 'A', NumpadLayer::LAYER_VK, true);
+    m.configure_key(fork_configure_key_fork, 'A', VirtualLayer::selector(1), true);
     m.configure_key(fork_configure_key_fork, ' ', 0xA0, true);
+    m.configure_key(fork_configure_key_fork, 'D', VirtualLayer::selector(2), true);
     out.clear();
     for (const Ev& e : events) m.accept_event(e);
     std::printf("%-34s %s\n", name, out.c_str());
@@ -90,6 +107,53 @@ int main() {
         {key('a',1,1000), key(' ',1,1300), key(' ',0,1350), key(' ',1,1380), key(' ',0,1420),
          key('a',0,1600)},
         "+n0 -n0 +n0 -n0 ");
+    run("layer L1: s",
+        {key('a',1,1000), key('s',1,1300), key('s',0,1350), key('a',0,1400)}, "+'(' -'(' ");
+    run("layer L2: s",
+        {key('d',1,1000), key('s',1,1300), key('s',0,1350), key('d',0,1400)}, "+'#' -'#' ");
+    run("layer released before the key",
+        {key('a',1,1000), key('s',1,1300), key('a',0,1350), key('s',0,1400)}, "+'(' -'(' ");
+    run("switch off",
+        {key('a',1,1000), key('s',1,1300), key('s',0,1350), key('a',0,1400)},
+        "+S -S ", false);
+
+    {
+        VirtualLayer layer;
+        std::string error;
+        if (layer.enabled()) { std::puts("enabled by default"); ++failures; }
+        // wrong lines are reported, and change nothing
+        for (const char* bad : {"layer L0 q !", "layer 151 q !", "layer L10 q !", "layer L1 qw !", "layer L1 q", "layer L1 q ! x",
+                                "layer L1 q\xC3 !", "enriched-keymap yes", "layer L1 q \xF0\x9F\x98\x80"}) {
+            if (!layer_config::apply_line(bad, layer, error) || error.empty()) {
+                std::printf("accepted: %s\n", bad);
+                ++failures;
+            }
+        }
+        for (const char* other : {"65 L1", "# layer L1 q !", ""}) {
+            if (layer_config::apply_line(other, layer, error)) { std::printf("taken: %s\n", other); ++failures; }
+        }
+        // a number is always a virtual key; layers are only reachable by name
+        if (layer_config::parse_fork_target("L1") != VirtualLayer::selector(1)
+            || layer_config::parse_fork_target("151") != 151
+            || layer_config::parse_fork_target("257") || layer_config::parse_fork_target("L0")
+            || layer_config::parse_fork_target("1x") || VirtualLayer::is_layer(151)) {
+            std::puts("fork targets"); ++failures;
+        }
+        {   // unquoted, "space" is the five keys s, p, a, c, e
+            VirtualLayer keys;
+            if (!layer_config::apply_line("layer L1 space 12345", keys, error) || !error.empty()) {
+                std::puts("letters s,p,a,c,e rejected"); ++failures;
+            }
+        }
+        if (layer_config::decode("\xC3\xAA\xC2\xAB") != std::u16string(u"\u00EA\u00AB")) {
+            std::puts("UTF-8 decoding"); ++failures;
+        }
+        if (layer_config::scan_of('\\') != 0x2B || layer_config::scan_of('z') != 0x2C
+            || layer_config::scan_of('`') != 0x29 || layer_config::scan_of('/') != 0x35) {
+            std::puts("scancodes"); ++failures;
+        }
+    }
+
     std::printf("%d failure(s)\n", failures);
     return failures != 0;
 }

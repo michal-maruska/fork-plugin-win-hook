@@ -25,6 +25,20 @@ Then again "Reload config".
 
 
 
+## Key layers
+
+A key can fork to a hidden layer instead of a modifier: `L1`..`L9`. What each layer
+types is set in `config.txt`:
+
+    65 L1
+    layer L1 qwert !{}}@
+    layer L1 "space" 0
+
+- Layers do nothing until "Enriched keymap" is on (tray menu, or `enriched-keymap on`). Off by default.
+- Keys are positions, named as on a US keyboard. Digits are typed as numpad keys.
+- The file is UTF-8. It is read at start and on "Reload config".
+- With two layer keys down, the last one pressed wins.
+
 ## Debugging
 
 Released builds contain no key logging and have no "Debug logging" menu item. They only report
