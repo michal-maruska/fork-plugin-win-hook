@@ -1,7 +1,8 @@
 #pragma once
 // Wrapper-side emulation of virtual modifiers: hidden key layers, whose keymap
 // is data (see layer_config.h). No <windows.h>, so it can be tested anywhere.
-// Opt-in: while disabled, no key is changed; a layer key just does nothing.
+// Opt-in: while disabled, no key forks to a layer, so the layer keys are
+// ordinary keys (they autorepeat).
 #include <array>
 #include <bitset>
 #include <cstdint>
@@ -39,12 +40,29 @@ public:
     }
     void clear_keymap() { tables_ = {}; }
 
+    // Which keys fork to a layer. The KeyProcessor is told only while enabled:
+    // `fork(key, target)' configures it, target 0 meaning "does not fork".
+    void bind(std::uint8_t key, std::uint16_t layer) { bindings_[key] = layer; }
+
+    template <typename Fork>
+    void apply_bindings(Fork&& fork) const {
+        for (unsigned key = 0; key < bindings_.size(); ++key)
+            if (bindings_[key]) fork(key, enabled_ ? bindings_[key] : std::uint16_t{0});
+    }
+
+    template <typename Fork>
+    void clear_bindings(Fork&& fork) {
+        for (unsigned key = 0; key < bindings_.size(); ++key)
+            if (bindings_[key]) fork(key, std::uint16_t{0});
+        bindings_ = {};
+    }
+
     // What to send for an event decided by the KeyProcessor.
     // `remapped': it forked to `forked_vk', different from the physical key.
     Output route(std::uint8_t physical_vk, std::uint8_t scan, bool extended, bool down,
                  bool remapped, std::uint16_t forked_vk) {
         if (remapped) {
-            if (is_layer(forked_vk)) {        // tracked even while disabled
+            if (is_layer(forked_vk)) {        // one may still be down when disabled
                 release_holder(physical_vk);
                 if (down) holders_.push_back({physical_vk, forked_vk});
                 return {Kind::nothing, 0};
@@ -89,6 +107,7 @@ private:
 
     bool enabled_ = false;
     std::array<std::array<char16_t, SCAN_CODES>, LAYERS> tables_{};
+    std::array<std::uint16_t, 256> bindings_{};
     std::vector<Holder> holders_;
     std::bitset<256> down_;
     std::array<Output, 256> sent_{};

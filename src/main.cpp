@@ -221,13 +221,25 @@ void save_enriched_keymap_to_registry() {
     }
 }
 
+void set_fork(Processor& processor, unsigned key, std::uint16_t target) {
+    processor.configure_key(fork_configure_key_fork, key, target, SET);
+}
+
+// layer keys fork only while the enriched keymap is on
+void apply_layer_bindings(Processor& processor) {
+    g_env.layers().apply_bindings([&](unsigned key, std::uint16_t target) {
+        set_fork(processor, key, target);
+    });
+}
+
 void save_configuration_to_registry(Processor& processor) {
     ULONG binary_values[MAX_FORKS];
     int top = 0;
 
     for (USHORT key = 0; key < MAX_KEYCODE; key++) {
         USHORT value = static_cast<USHORT>(processor.configure_key(fork_configure_key_fork, key, 0, GET));
-        if (value != NO_FORK) {
+        // layer keys come from config.txt only
+        if (value != NO_FORK && !VirtualLayer::is_layer(value)) {
             binary_values[top++] = (key << 16) | value;
             if (top == MAX_FORKS) break;
         }
@@ -269,7 +281,7 @@ void restore_configuration_from_registry(Processor& processor) {
         for (DWORD i = 0; i < size / sizeof(ULONG); i++) {
             USHORT key = binary_values[i] >> 16;
             USHORT fork = binary_values[i] & 0xFFFF;
-            if (key < MAX_KEYCODE) {
+            if (key < MAX_KEYCODE && !VirtualLayer::is_layer(fork)) {
                 processor.configure_key(fork_configure_key_fork, key, fork, SET);
             }
         }
@@ -291,7 +303,11 @@ bool load_config_from_file(const std::wstring& path, Processor& processor) {
         return false;
     }
 
-    g_env.layers().clear_keymap();   // the file is the whole keymap
+    // the file is the whole keymap, and says which keys select a layer
+    g_env.layers().clear_keymap();
+    g_env.layers().clear_bindings([&](unsigned key, std::uint16_t target) {
+        set_fork(processor, key, target);
+    });
 
     std::string line, error;
     for (int number = 1; std::getline(in, line); ++number) {
@@ -307,12 +323,16 @@ bool load_config_from_file(const std::wstring& path, Processor& processor) {
             const auto fork = layer_config::parse_fork_target(target);
             if (key < MAX_KEYCODE && fork) {
                 g_env.diag("forking %u to %s\n", key, target.c_str());
-                processor.configure_key(fork_configure_key_fork, key, *fork, SET);
+                // the last line about a key wins
+                const bool layer = VirtualLayer::is_layer(*fork);
+                g_env.layers().bind(static_cast<std::uint8_t>(key), layer ? *fork : 0);
+                set_fork(processor, key, layer ? 0 : *fork);
             } else {
                 g_env.diag("config line %d: cannot fork %u to %s\n", number, key, target.c_str());
             }
         }
     }
+    apply_layer_bindings(processor); // after the whole file: "enriched-keymap" may come last
     return true;
 }
 
@@ -382,6 +402,7 @@ LRESULT CALLBACK MsgWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam
                 break;
             case 5:
                 g_env.layers().set_enabled(!g_env.layers().enabled());
+                apply_layer_bindings(g_processor);
                 save_enriched_keymap_to_registry();
                 break;
             }

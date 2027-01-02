@@ -73,15 +73,24 @@ constexpr Ev key(char which, bool down, unsigned t) {
 }
 
 static void run(const char* name, std::initializer_list<Ev> events, const std::string& want,
-                bool enriched = true) {
+                bool enriched = true, bool toggled = false) {
     auto* env = new Env;
     configure(env->layer);
     env->layer.set_enabled(enriched);
     Machine m(env);            // owns env
     m.set_debug(0);
-    m.configure_key(fork_configure_key_fork, 'A', VirtualLayer::selector(1), true);
     m.configure_key(fork_configure_key_fork, ' ', 0xA0, true);
-    m.configure_key(fork_configure_key_fork, 'D', VirtualLayer::selector(2), true);
+    const auto fork = [&](unsigned key, std::uint16_t target) {
+        m.configure_key(fork_configure_key_fork, key, target, true);
+    };
+    env->layer.bind('A', VirtualLayer::selector(1));
+    env->layer.bind('D', VirtualLayer::selector(2));
+    if (toggled) {                 // on and then off again, as from the menu
+        env->layer.set_enabled(true);
+        env->layer.apply_bindings(fork);
+        env->layer.set_enabled(enriched);
+    }
+    env->layer.apply_bindings(fork);
     out.clear();
     for (const Ev& e : events) m.accept_event(e);
     std::printf("%-34s %s\n", name, out.c_str());
@@ -115,7 +124,11 @@ int main() {
         {key('a',1,1000), key('s',1,1300), key('a',0,1350), key('s',0,1400)}, "+'(' -'(' ");
     run("switch off",
         {key('a',1,1000), key('s',1,1300), key('s',0,1350), key('a',0,1400)},
-        "+S -S ", false);
+        "+A +S -S -A ", false);
+    run("switch off: A autorepeats",
+        {key('a',1,1000), key('a',1,1500), key('a',1,1533), key('a',0,1600)}, "+A +A +A -A ", false);
+    run("switched on, then off",
+        {key('a',1,1000), key('a',1,1500), key('a',0,1600)}, "+A +A -A ", false, true);
 
     {
         VirtualLayer layer;

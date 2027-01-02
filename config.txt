@@ -1,17 +1,15 @@
 # Sample config file for forking keys to modifiers (UTF-8).
 
 # keycode target: a decimal virtual-key code, or a layer L1..L9
-# A -> layer L1
+# Layer keys. They fork only while the enriched keymap is on.
+# A, J -> layer L1
 65 L1
+74 L1
+# D, K -> layer L2
+68 L2
+75 L2
 # space -> Shift
 32 160
-
-# The same layer from the right hand, and a second layer. Uncomment to use.
-# J -> layer L1
-# 74 L1
-# D, K -> layer L2
-# 68 L2
-# 75 L2
 
 # Hidden layers work only with the enriched keymap on: tray menu, or uncomment
 # (then it wins over the menu at each start and reload).

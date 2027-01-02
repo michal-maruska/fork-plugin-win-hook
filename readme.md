@@ -34,7 +34,8 @@ types is set in `config.txt`:
     layer L1 qwert !{}}@
     layer L1 "space" 0
 
-- Layers do nothing until "Enriched keymap" is on (tray menu, or `enriched-keymap on`). Off by default.
+- Until "Enriched keymap" is on (tray menu, or `enriched-keymap on`), keys bound to a layer do not
+  fork at all: they type and autorepeat as usual. Off by default.
 - Keys are positions, named as on a US keyboard. Digits are typed as numpad keys.
 - The file is UTF-8. It is read at start and on "Reload config".
 - With two layer keys down, the last one pressed wins.
